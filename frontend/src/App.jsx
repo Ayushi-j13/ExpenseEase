@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import axios from "axios";
 import {
@@ -12,30 +11,39 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  ResponsiveContainer
+  ResponsiveContainer,
 } from "recharts";
 import "./App.css";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const API_URL = `${API_BASE_URL}/api/expenses`;
 const AUTH_URL = `${API_BASE_URL}/api/auth`;
 
-const categories = [
-  "Food",
-  "Travel",
-  "Shopping",
-  "Education",
-  "Other"
-];
+const categories = ["Food", "Travel", "Shopping", "Education", "Other"];
 
-const COLORS = [
-  "#263b80",
-  "#10a36a",
-  "#f59e0b",
-  "#8b5cf6",
-  "#e74c3c"
-];
+const COLORS = ["#263b80", "#10a36a", "#f59e0b", "#8b5cf6", "#e74c3c"];
+
+function getExpenseDate(expense) {
+  // Parse YYYY-MM-DD as a local date to avoid timezone month/day shifts.
+  if (
+    typeof expense.date === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(expense.date)
+  ) {
+    const [year, month, day] = expense.date.split("-").map(Number);
+    return new Date(year, month - 1, day);
+  }
+
+  return new Date(expense.date);
+}
+
+function getMonthKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
+    2,
+    "0"
+  )}`;
+}
 
 function App() {
   // Authentication states
@@ -79,8 +87,8 @@ function App() {
   // Authentication headers
   const authHeaders = {
     headers: {
-      Authorization: `Bearer ${token}`
-    }
+      Authorization: `Bearer ${token}`,
+    },
   };
 
   // Login and Register
@@ -105,7 +113,7 @@ function App() {
         await axios.post(`${AUTH_URL}/register`, {
           name: authName,
           email: authEmail,
-          password: authPassword
+          password: authPassword,
         });
 
         alert("Registration successful! Please login.");
@@ -115,14 +123,10 @@ function App() {
       } else {
         const response = await axios.post(`${AUTH_URL}/login`, {
           email: authEmail,
-          password: authPassword
+          password: authPassword,
         });
 
-        localStorage.setItem(
-          "expenseToken",
-          response.data.token
-        );
-
+        localStorage.setItem("expenseToken", response.data.token);
         localStorage.setItem(
           "expenseUser",
           JSON.stringify(response.data.user)
@@ -135,7 +139,7 @@ function App() {
     } catch (error) {
       setAuthError(
         error.response?.data?.message ||
-        "Something went wrong. Please try again."
+          "Something went wrong. Please try again."
       );
     } finally {
       setAuthLoading(false);
@@ -146,7 +150,7 @@ function App() {
   const fetchExpenses = async () => {
     try {
       const response = await axios.get(API_URL, authHeaders);
-      setExpenses(response.data);
+      setExpenses(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error("Error fetching expenses:", error);
 
@@ -161,6 +165,7 @@ function App() {
     if (token) {
       fetchExpenses();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   // Add expense
@@ -178,7 +183,7 @@ function App() {
         {
           title,
           amount: Number(amount),
-          category
+          category,
         },
         authHeaders
       );
@@ -186,7 +191,7 @@ function App() {
       setTitle("");
       setAmount("");
       setCategory("Food");
-      fetchExpenses();
+      await fetchExpenses();
     } catch (error) {
       console.error("Error adding expense:", error);
       alert(error.response?.data?.message || "Could not add expense.");
@@ -216,13 +221,13 @@ function App() {
         {
           title,
           amount: Number(amount),
-          category
+          category,
         },
         authHeaders
       );
 
       cancelEditing();
-      fetchExpenses();
+      await fetchExpenses();
     } catch (error) {
       console.error("Error updating expense:", error);
       alert(error.response?.data?.message || "Could not update expense.");
@@ -245,7 +250,7 @@ function App() {
 
     try {
       await axios.delete(`${API_URL}/${id}`, authHeaders);
-      fetchExpenses();
+      await fetchExpenses();
     } catch (error) {
       console.error("Error deleting expense:", error);
       alert(error.response?.data?.message || "Could not delete expense.");
@@ -256,24 +261,25 @@ function App() {
   const formatMonth = (monthKey) => {
     const [year, month] = monthKey.split("-");
 
-    return new Date(Number(year), Number(month) - 1)
-      .toLocaleDateString("en-IN", {
+    return new Date(Number(year), Number(month) - 1).toLocaleDateString(
+      "en-IN",
+      {
         month: "long",
-        year: "numeric"
-      });
+        year: "numeric",
+      }
+    );
   };
 
   // Month options
   const monthOptions = [
     ...new Set(
-      expenses.map((expense) => {
-        const date = new Date(expense.date);
-
-        return `${date.getFullYear()}-${String(
-          date.getMonth() + 1
-        ).padStart(2, "0")}`;
-      })
-    )
+      expenses
+        .map((expense) => {
+          const date = getExpenseDate(expense);
+          return Number.isNaN(date.getTime()) ? null : getMonthKey(date);
+        })
+        .filter(Boolean)
+    ),
   ].sort().reverse();
 
   // Filter expenses
@@ -281,18 +287,16 @@ function App() {
     selectedMonth === "all"
       ? expenses
       : expenses.filter((expense) => {
-          const date = new Date(expense.date);
-
-          const monthKey = `${date.getFullYear()}-${String(
-            date.getMonth() + 1
-          ).padStart(2, "0")}`;
-
-          return monthKey === selectedMonth;
+          const date = getExpenseDate(expense);
+          return (
+            !Number.isNaN(date.getTime()) &&
+            getMonthKey(date) === selectedMonth
+          );
         });
 
   // Total expenses
   const totalExpense = filteredExpenses.reduce(
-    (total, expense) => total + Number(expense.amount),
+    (total, expense) => total + Number(expense.amount || 0),
     0
   );
 
@@ -301,35 +305,31 @@ function App() {
     name: cat,
     amount: filteredExpenses
       .filter((expense) => expense.category === cat)
-      .reduce(
-        (total, expense) => total + Number(expense.amount),
-        0
-      )
+      .reduce((total, expense) => total + Number(expense.amount || 0), 0),
   }));
 
-  const pieData = categoryTotals.filter(
-    (item) => item.amount > 0
-  );
+  const pieData = categoryTotals.filter((item) => item.amount > 0);
 
-  // Monthly spending data
+  // Monthly spending data: uses ALL expenses, independent of the month filter.
   const monthlyTotals = {};
 
   expenses.forEach((expense) => {
-    const date = new Date(expense.date);
+    const date = getExpenseDate(expense);
 
-    const monthKey = `${date.getFullYear()}-${String(
-      date.getMonth() + 1
-    ).padStart(2, "0")}`;
+    if (Number.isNaN(date.getTime())) {
+      return;
+    }
 
+    const monthKey = getMonthKey(date);
     monthlyTotals[monthKey] =
-      (monthlyTotals[monthKey] || 0) + Number(expense.amount);
+      (monthlyTotals[monthKey] || 0) + Number(expense.amount || 0);
   });
 
   const monthlyChartData = Object.keys(monthlyTotals)
     .sort()
     .map((monthKey) => ({
       month: formatMonth(monthKey),
-      amount: monthlyTotals[monthKey]
+      amount: monthlyTotals[monthKey],
     }));
 
   // Login / Register screen
@@ -382,34 +382,43 @@ function App() {
           <form onSubmit={handleAuth} className="auth-form">
             {authMode === "register" && (
               <input
+                id="auth-name"
+                name="name"
                 type="text"
                 placeholder="Full Name"
                 value={authName}
                 onChange={(e) => setAuthName(e.target.value)}
+                autoComplete="name"
                 required
               />
             )}
 
             <input
+              id="auth-email"
+              name="email"
               type="email"
               placeholder="Email Address"
               value={authEmail}
               onChange={(e) => setAuthEmail(e.target.value)}
+              autoComplete="email"
               required
             />
 
             <input
+              id="auth-password"
+              name="password"
               type="password"
               placeholder="Password (minimum 6 characters)"
               value={authPassword}
               onChange={(e) => setAuthPassword(e.target.value)}
               minLength="6"
+              autoComplete={
+                authMode === "login" ? "current-password" : "new-password"
+              }
               required
             />
 
-            {authError && (
-              <p className="auth-error">{authError}</p>
-            )}
+            {authError && <p className="auth-error">{authError}</p>}
 
             <button type="submit" disabled={authLoading}>
               {authLoading
@@ -427,9 +436,7 @@ function App() {
 
             <span
               onClick={() => {
-                setAuthMode(
-                  authMode === "login" ? "register" : "login"
-                );
+                setAuthMode(authMode === "login" ? "register" : "login");
                 setAuthError("");
               }}
             >
@@ -444,7 +451,6 @@ function App() {
   // Main Dashboard
   return (
     <div className="app">
-
       <header className="header">
         <div>
           <h1>ExpenseEase</h1>
@@ -460,7 +466,6 @@ function App() {
       </header>
 
       <main className="container">
-
         {/* Total Summary */}
         <section className="summary">
           <h2>Total Expenses</h2>
@@ -484,7 +489,6 @@ function App() {
             onChange={(e) => setSelectedMonth(e.target.value)}
           >
             <option value="all">All Months</option>
-
             {monthOptions.map((month) => (
               <option key={month} value={month}>
                 {formatMonth(month)}
@@ -495,15 +499,15 @@ function App() {
 
         {/* Add or Edit Expense */}
         <section className="section">
-          <h2>
-            {editingId ? "Update Expense" : "Add New Expense"}
-          </h2>
+          <h2>{editingId ? "Update Expense" : "Add New Expense"}</h2>
 
           <form
             className="expense-form"
             onSubmit={editingId ? updateExpense : addExpense}
           >
             <input
+              id="expense-title"
+              name="title"
               type="text"
               placeholder="Expense Title"
               value={title}
@@ -512,6 +516,8 @@ function App() {
             />
 
             <input
+              id="expense-amount"
+              name="amount"
               type="number"
               placeholder="Amount (₹)"
               value={amount}
@@ -521,6 +527,8 @@ function App() {
             />
 
             <select
+              id="expense-category"
+              name="category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
             >
@@ -560,10 +568,7 @@ function App() {
                 ></div>
 
                 <h3>{item.name}</h3>
-
-                <p>
-                  ₹{item.amount.toLocaleString("en-IN")}
-                </p>
+                <p>₹{item.amount.toLocaleString("en-IN")}</p>
               </div>
             ))}
           </div>
@@ -647,9 +652,15 @@ function App() {
           </p>
 
           {monthlyChartData.length > 0 ? (
-            <div className="bar-chart-wrapper">
+            <div
+              className="bar-chart-wrapper"
+              style={{ width: "100%", height: 350, minHeight: 350 }}
+            >
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlyChartData}>
+                <BarChart
+                  data={monthlyChartData}
+                  margin={{ top: 20, right: 20, left: 10, bottom: 20 }}
+                >
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="month" />
                   <YAxis />
@@ -695,10 +706,8 @@ function App() {
                   <div>
                     <h3>{expense.title}</h3>
                     <p>Category: {expense.category}</p>
-
                     <p>
-                      Date:{" "}
-                      {new Date(expense.date).toLocaleDateString("en-IN")}
+                      Date: {getExpenseDate(expense).toLocaleDateString("en-IN")}
                     </p>
                   </div>
 
@@ -730,7 +739,6 @@ function App() {
             </p>
           )}
         </section>
-
       </main>
     </div>
   );
