@@ -69,6 +69,10 @@ function App() {
   const [category, setCategory] = useState("Food");
   const [editingId, setEditingId] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState("all");
+  // AI Insights states
+const [aiInsights, setAiInsights] = useState("");
+const [aiLoading, setAiLoading] = useState(false);
+const [aiError, setAiError] = useState("");
 
   // Logout
   const logout = () => {
@@ -167,6 +171,30 @@ function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+  // Generate AI Spending Insights
+const generateAIInsights = async () => {
+  setAiLoading(true);
+  setAiError("");
+  setAiInsights("");
+
+  try {
+    const response = await axios.get(
+      `${API_BASE_URL}/api/ai/insights`,
+      authHeaders
+    );
+
+    setAiInsights(response.data.insights);
+  } catch (error) {
+    console.error("AI Insights Error:", error);
+
+    setAiError(
+      error.response?.data?.message ||
+      "Unable to generate AI insights. Please try again."
+    );
+  } finally {
+    setAiLoading(false);
+  }
+};
 
   // Add expense
   const addExpense = async (e) => {
@@ -496,6 +524,43 @@ function App() {
             ))}
           </select>
         </section>
+        {/* AI Spending Insights */}
+<section className="section ai-insights-section">
+  <div className="ai-insights-header">
+    <div>
+      <h2>✨ AI Spending Insights</h2>
+      <p>
+        Get intelligent analysis and personalized money-saving suggestions.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      onClick={generateAIInsights}
+      disabled={aiLoading}
+      className="ai-generate-button"
+    >
+      {aiLoading ? "Analyzing..." : "✨ Generate AI Insights"}
+    </button>
+  </div>
+
+  {aiLoading && (
+    <p className="ai-loading">
+      Gemini is analyzing your spending. Please wait...
+    </p>
+  )}
+
+  {aiError && (
+    <p className="ai-error">{aiError}</p>
+  )}
+
+  {aiInsights && (
+    <div className="ai-insights-result">
+      <h3>📊 Your Financial Analysis</h3>
+      <pre>{aiInsights}</pre>
+    </div>
+  )}
+</section>
 
         {/* Add or Edit Expense */}
         <section className="section">
