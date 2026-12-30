@@ -8,6 +8,8 @@ const authMiddleware = require("../middleware/authMiddleware");
 router.use(authMiddleware);
 
 router.get("/insights", async (req, res) => {
+  const startTime = Date.now();
+
   try {
     if (!process.env.GEMINI_API_KEY) {
       return res.status(500).json({
@@ -19,7 +21,12 @@ router.get("/insights", async (req, res) => {
     const expenses = await Expense.find({
       user: req.userId
     }).sort({ date: -1 }).limit(500);
-    console.log("Database time:", Date.now() - startTime, "ms");
+
+    console.log(
+      "Database time:",
+      Date.now() - startTime,
+      "ms"
+    );
 
     if (expenses.length === 0) {
       return res.status(200).json({
@@ -63,8 +70,9 @@ router.get("/insights", async (req, res) => {
       apiKey: process.env.GEMINI_API_KEY
     });
 
+    const geminiStartTime = Date.now();
+
     const response = await ai.models.generateContent({
-      console.log("Gemini response time:", Date.now() - startTime, "ms");
       model: "gemini-3.8-flash",
       contents: `
         You are an expense analysis assistant for ExpenseEase.
@@ -85,11 +93,12 @@ router.get("/insights", async (req, res) => {
         ${JSON.stringify(summary)}
       `
     });
+
     console.log(
-  "Gemini response time:",
-  Date.now() - startTime,
-  "ms"
-);
+      "Gemini response time:",
+      Date.now() - geminiStartTime,
+      "ms"
+    );
 
     res.json({
       insights: response.text
