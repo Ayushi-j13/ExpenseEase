@@ -85,6 +85,11 @@ router.get("/insights", async (req, res) => {
         ${JSON.stringify(summary)}
       `
     });
+    console.log(
+  "Gemini response time:",
+  Date.now() - startTime,
+  "ms"
+);
 
     res.json({
       insights: response.text
