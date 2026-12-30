@@ -19,6 +19,7 @@ router.get("/insights", async (req, res) => {
     const expenses = await Expense.find({
       user: req.userId
     }).sort({ date: -1 }).limit(500);
+    console.log("Database time:", Date.now() - startTime, "ms");
 
     if (expenses.length === 0) {
       return res.status(200).json({
@@ -63,6 +64,7 @@ router.get("/insights", async (req, res) => {
     });
 
     const response = await ai.models.generateContent({
+      console.log("Gemini response time:", Date.now() - startTime, "ms");
       model: "gemini-3.8-flash",
       contents: `
         You are an expense analysis assistant for ExpenseEase.
