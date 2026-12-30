@@ -73,26 +73,27 @@ router.get("/insights", async (req, res) => {
     const geminiStartTime = Date.now();
 
     const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: `
-        You are an expense analysis assistant for ExpenseEase.
+  model: "gemini-3.8-flash",
+  config: {
+    maxOutputTokens: 350,
+    temperature: 0.4
+  },
+  contents: `
+    Analyze these personal expense records in Indian Rupees.
 
-        Analyze the following expense summary in Indian Rupees.
+    Give a concise report with:
+    1. Total spending and transaction count.
+    2. Highest spending category.
+    3. Monthly spending trend.
+    4. Three practical saving suggestions.
 
-        Provide:
-        1. Overall spending analysis.
-        2. Highest spending category.
-        3. Monthly spending observations.
-        4. Three practical money-saving suggestions.
+    Use simple language and short bullet points.
+    Base your analysis only on the supplied data.
 
-        Use simple language, clear headings and bullet points.
-        Base every observation only on the supplied data.
-        Do not invent income or financial information.
-
-        Expense data:
-        ${JSON.stringify(summary)}
-      `
-    });
+    Expense data:
+    ${JSON.stringify(summary)}
+  `
+});
 
     console.log(
       "Gemini response time:",
